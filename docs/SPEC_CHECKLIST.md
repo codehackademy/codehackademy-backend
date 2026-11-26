@@ -50,6 +50,19 @@ Verification legend: **DB** = Postgres 16 RLS tests, **UT** = unit tests, **E2E*
 | Cohort project recounting | backend | ⬜ arrives with scoring (Phase 2) |
 | Settings page for the seeded platform settings | admin | ⬜ |
 
+## Phase 1 revision 1 — review feedback
+| Item | Status |
+|---|---|
+| Responsive navbar: mobile menu lists every page, Apply, Student and Staff sign-in; locks page scroll; closes when the window widens; admin/student shell menu does the same; tab bars wrap instead of hiding items | ✅ browser-checked at 320–1440 px (Chromium only) |
+| Cohort → Courses → Projects → Tasks reflected: per-course settings (start, unlock time, phase lengths), schedule, calendar, holidays (course / cohort-wide / public) and events (course / cohort-wide) live in a **cohort-course workspace** | ✅ DB (33 new assertions), browser |
+| Notes and instructions Preview | ✅ works in Chromium; I could not reproduce a failure (see summary). Headings are now demoted so pages keep one h1 |
+| Reference images for tasks (multiple, on create and edit, captions, private storage, signed URLs, RLS) | ✅ DB, browser against a fake storage; 🟡 not run against real Supabase Storage |
+| Drag-and-drop for projects and tasks: dnd-kit (mouse, touch press-and-hold, keyboard), saves automatically, rolls back with a message on failure, cohort dates follow the new order | ✅ DB + browser (mouse, keyboard, buttons); touch not device-tested |
+| Export curriculum as branded PDF (per course and all courses; order preserved; no weights; brand, website, email) | ✅ rendered and inspected; unit-tested |
+| "Projects" button | ✅ was a redirect to the Curriculum tab; the redundant tab is removed |
+| Task creation keeps all inputs (and chosen images) on failure; clears only after success. Same fix in the public interest form | ✅ browser |
+| Preview as student for every project (real student page component, device widths, per-cohort dates) | ✅ browser; 🟡 student pages are a first slice of Phase 4 (no submissions) |
+
 ## Later phases (not started, per instruction)
 | Phase | Scope | Status |
 |---|---|---|

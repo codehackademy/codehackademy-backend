@@ -109,3 +109,28 @@ export const KIND_LABELS: Record<TaskKind, string> = {
 export const RUNTIME_LABELS: Record<LanguageRuntime, string> = {
   NODE: "Node.js", PYTHON: "Python", BROWSER: "Plain HTML, CSS and JavaScript", REACT: "React", GIT: "Git",
 };
+
+// ---- Brand details used in generated documents (curriculum PDF)
+export const BRAND = {
+  name: "Code Hackademy",
+  website: "codehackademy.app",
+  email: "codehackademy@gmail.com",
+  mantra: "A generation that shakes things.",
+} as const;
+
+// ---- Reference images (screenshots) for tasks. Mirrors the database checks and storage bucket limits.
+export const REFERENCE_IMAGES = {
+  maxBytes: 4 * 1024 * 1024,
+  maxPerTask: 8,
+  types: ["image/png", "image/jpeg", "image/webp", "image/gif"],
+} as const;
+export type ReferenceImageType = (typeof REFERENCE_IMAGES.types)[number];
+
+/** Which scope a holiday or event applies to (Cohort → Courses). */
+export const SCOPES = ["COURSE", "COHORT", "GLOBAL"] as const;
+export type Scope = (typeof SCOPES)[number];
+export const SCOPE_LABELS: Record<Scope, string> = {
+  COURSE: "This course only",
+  COHORT: "Every course in this cohort",
+  GLOBAL: "All cohorts (public holiday)",
+};
