@@ -11,9 +11,15 @@ export const passwordSchema = z
   .string()
   .min(10, "Use at least 10 characters.")
   .max(200)
-  .refine((v) => /[a-z]/i.test(v) && /\d/.test(v), "Include letters and at least one number.");
+  .refine(
+    (v) => /[a-z]/i.test(v) && /\d/.test(v),
+    "Include letters and at least one number.",
+  );
 
 export const setPasswordSchema = z
   .object({ password: passwordSchema, confirm: z.string() })
-  .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "Passwords do not match." });
+  .refine((v) => v.password === v.confirm, {
+    path: ["confirm"],
+    message: "Passwords do not match.",
+  });
 export type SetPasswordInput = z.infer<typeof setPasswordSchema>;

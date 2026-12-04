@@ -24,7 +24,11 @@ export function detectTimeZone(): string | null {
 export type FormatOptions = { withDate?: boolean; locale?: string };
 
 /** Format a UTC instant in the given IANA time zone, e.g. "06:00" or "Mon, 24 Nov 2026, 06:00". */
-export function formatInTimeZone(instant: Date | string, timeZone: string, opts: FormatOptions = {}): string {
+export function formatInTimeZone(
+  instant: Date | string,
+  timeZone: string,
+  opts: FormatOptions = {},
+): string {
   const date = typeof instant === "string" ? new Date(instant) : instant;
   if (Number.isNaN(date.getTime())) return "";
   const tz = isValidTimeZone(timeZone) ? timeZone : "UTC";
@@ -33,7 +37,9 @@ export function formatInTimeZone(instant: Date | string, timeZone: string, opts:
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
-    ...(opts.withDate ? { weekday: "short", day: "2-digit", month: "short", year: "numeric" } : {}),
+    ...(opts.withDate
+      ? { weekday: "short", day: "2-digit", month: "short", year: "numeric" }
+      : {}),
   }).format(date);
 }
 
@@ -42,16 +48,41 @@ export function utcInstant(dateIso: string, timeUtc: string): Date {
   return new Date(`${dateIso}T${timeUtc}:00.000Z`);
 }
 
-type Parts = { year: number; month: number; day: number; hour: number; minute: number; second: number };
+type Parts = {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+};
 
 function partsInZone(date: Date, timeZone: string): Parts {
-  const f = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const f = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
   const o: Record<string, number> = {};
-  for (const p of f.formatToParts(date)) if (p.type !== "literal") o[p.type] = Number(p.value);
-  return { year: o.year!, month: o.month!, day: o.day!, hour: o.hour!, minute: o.minute!, second: o.second! };
+  for (const p of f.formatToParts(date))
+    if (p.type !== "literal") o[p.type] = Number(p.value);
+  return {
+    year: o.year!,
+    month: o.month!,
+    day: o.day!,
+    hour: o.hour!,
+    minute: o.minute!,
+    second: o.second!,
+  };
 }
 
-const asUtcMs = (p: Parts) => Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
+const asUtcMs = (p: Parts) =>
+  Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second);
 
 /** Convert a wall-clock "YYYY-MM-DDTHH:mm" in an IANA zone to the UTC instant. Returns null for invalid input. */
 export function zonedLocalToUtc(local: string, timeZone: string): Date | null {
@@ -65,7 +96,10 @@ export function zonedLocalToUtc(local: string, timeZone: string): Date | null {
 }
 
 /** The inverse: a UTC instant as "YYYY-MM-DDTHH:mm" wall-clock time in the zone (for datetime-local inputs). */
-export function utcToZonedLocal(instant: Date | string, timeZone: string): string {
+export function utcToZonedLocal(
+  instant: Date | string,
+  timeZone: string,
+): string {
   const d = typeof instant === "string" ? new Date(instant) : instant;
   if (Number.isNaN(d.getTime())) return "";
   const p = partsInZone(d, isValidTimeZone(timeZone) ? timeZone : "UTC");

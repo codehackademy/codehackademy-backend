@@ -6,7 +6,10 @@ import { isValidTimeZone } from "../time.ts";
 export const githubUsernameSchema = z
   .string()
   .trim()
-  .regex(/^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i, "Enter a valid GitHub username (no spaces, no @).");
+  .regex(
+    /^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i,
+    "Enter a valid GitHub username (no spaces, no @).",
+  );
 
 export const onboardingSchema = z.object({
   country: z.string().trim().min(2, "Enter your country.").max(80),

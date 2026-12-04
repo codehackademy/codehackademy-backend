@@ -3,14 +3,19 @@ import { z } from "zod";
 import { COHORT_STATUSES, RUNTIME_STACKS } from "../constants.ts";
 
 const uuid = z.uuid("Invalid identifier.");
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use the format YYYY-MM-DD.");
+const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use the format YYYY-MM-DD.");
 
 export const slugSchema = z
   .string()
   .trim()
   .min(2, "Use at least 2 characters.")
   .max(60, "Use at most 60 characters.")
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Use lowercase letters, numbers and hyphens.");
+  .regex(
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+    "Use lowercase letters, numbers and hyphens.",
+  );
 
 export const courseSchema = z.object({
   name: z.string().trim().min(2, "Enter a course name.").max(120),
@@ -26,7 +31,10 @@ export const cohortSchema = z
     startDate: isoDate,
     endDate: isoDate.optional().or(z.literal("").transform(() => undefined)),
   })
-  .refine((v) => !v.endDate || v.endDate >= v.startDate, { path: ["endDate"], message: "End date must be after the start date." });
+  .refine((v) => !v.endDate || v.endDate >= v.startDate, {
+    path: ["endDate"],
+    message: "End date must be after the start date.",
+  });
 export type CohortInput = z.infer<typeof cohortSchema>;
 
 export const addCourseToCohortSchema = z.object({
