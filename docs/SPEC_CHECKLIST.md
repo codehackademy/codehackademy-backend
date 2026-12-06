@@ -102,6 +102,26 @@ Verification legend: **DB** = Postgres 16 RLS tests, **UT** = unit tests, **E2E*
 | Class links and calendar display | all | ⬜ Phase 4 with the calendar |
 | Reviewer reliability screen, re-queue, re-grade, reset cooldown | admin | ⬜ |
 
+## Phase 4 slice A: student dashboard and notifications (see PHASE4A_REPORT.md)
+| Requirement | Repo | Status |
+|---|---|---|
+| Dashboard: Today card with unlock time and Phase 1 countdown | shared, student | ✅ unit tests; 🟡 not browser-tested |
+| Dashboard: In first judging phase / In second judging phase, with tasks done of total, live score, deadline countdown and "Maximum score now 180" | shared, student, backend | ✅ DB function + unit tests |
+| Projects leave the dashboard after Phase 2; locked and unpublished projects never appear | backend | ✅ DB tests |
+| Student card: cumulative score out of 200 and %, per course, counted projects, suspension banner | shared, student | ✅ |
+| Saturday: "no project, Saturday Challenge day" card | shared | 🟡 text only; the Challenge itself is Phase 6 |
+| "Wins" badge | | ⬜ needs the Saturday Challenge (Phase 6) |
+| Notification records with de-duplication and links to the right page | backend | ✅ DB tests |
+| Notices: new project unlocked, Phase 1 (3 h) and Phase 2 (24 h) deadline for students with unfinished tasks, peer review pending 24 h, event added / changed / 1 hour before, cumulative score changed | backend | ✅ DB tests; 🟡 pg_cron schedule not run locally |
+| Timings configurable (`notify_phase1_hours`, `notify_phase2_hours`, `peer_review_pending_hours`, `event_reminder_minutes`) | backend | ✅ DB tests |
+| Bell with unread count; notifications page; mark one / all read | shared, student | ✅ unit tests |
+| Email channel, per-type email mute, web push | | ⬜ needs an email provider |
+| Stuck-job and rate-limit notices to admins; Saturday Challenge notices | | ⬜ Phase 2 slice B / Phase 6 |
+| Calendar (month and week, course filter), iCal feed | | ⬜ next slice |
+| Projects tab, Curriculum tab, Settings (profile, time zone, notification preferences, GitHub username change request) | | ⬜ next slices |
+| Class links (moderator adds; project page and calendar) | | ⬜ with the calendar |
+| Bell and list for moderators and admins in the admin app | admin | ⬜ |
+
 ## Later phases (not started, per instruction)
 | Phase | Scope | Status |
 |---|---|---|

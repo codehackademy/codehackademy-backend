@@ -100,7 +100,7 @@ do $$ declare n int; begin
   get diagnostics n = row_count;
   perform test.eq(n, 0, 'student cannot change settings');
 end $$;
-select test.eq(test.count('select 1 from public.settings'), 8::bigint, 'student can read settings');
+select test.eq(test.count('select 1 from public.settings'), 11::bigint, 'student can read settings');
 rollback;
 
 ------------------------------------------------------------------ moderator scope (spec vector 21)
