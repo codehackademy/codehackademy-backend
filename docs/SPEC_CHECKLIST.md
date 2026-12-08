@@ -86,7 +86,7 @@ Verification legend: **DB** = Postgres 16 RLS tests, **UT** = unit tests, **E2E*
 ## Phase 3 slice A: human judging core (see PHASE3A_REPORT.md)
 | Requirement | Repo | Status |
 |---|---|---|
-| Peer review link: 256-bit token, hash only stored, generated once, closed after use | backend, student | ✅ DB tests; student button |
+| Peer review link: 256-bit token, one per submission, closed after use, shown to its author on every visit | backend, student | ✅ DB tests; student panel. **Deviates from spec 9.2 (hash only, shown once) on the owner's instruction**: the token is now stored in a column no browser role can select, readable only by the author through `my_review_link()` |
 | Reviewer checks: signed in, active student, same cohort, not the author, not reviewed twice | backend | ✅ DB tests (error codes `FORBIDDEN_COHORT`, `SELF_REVIEW_NOT_ALLOWED`, `ACCOUNT_SUSPENDED`, `ALREADY_REVIEWED`) |
 | Review form: sliders unset until moved or confirmed, comment of at least 20 characters, checked again on the server | shared, student, backend | ✅ |
 | Peer phase decided by review time (vector 25); reopened link refused (vector 26) | backend | ✅ DB tests |
@@ -121,6 +121,25 @@ Verification legend: **DB** = Postgres 16 RLS tests, **UT** = unit tests, **E2E*
 | Projects tab, Curriculum tab, Settings (profile, time zone, notification preferences, GitHub username change request) | | ⬜ next slices |
 | Class links (moderator adds; project page and calendar) | | ⬜ with the calendar |
 | Bell and list for moderators and admins in the admin app | admin | ⬜ |
+
+## Phase 4 slice B: calendar, iCal feed, class links (see PHASE4B_REPORT.md)
+| Requirement | Repo | Status |
+|---|---|---|
+| Calendar page: month and week views, previous / today / next, course filter | shared, student | ✅ unit and render tests; 🟡 not browser-tested |
+| Calendar shows project unlocks, Phase 1 and Phase 2 deadlines, class links with a time, events, holidays | backend | ✅ DB tests |
+| Holidays scoped correctly (global, cohort-wide, one course); events by cohort or course; each shown once | backend | ✅ DB tests |
+| Items placed on the student's own day (time zone aware); all-day holidays on their date in every zone | shared | ✅ tests across four zones |
+| Small screens get an agenda list; large screens a grid; kinds written out, not colour only | shared | ✅ render tests |
+| iCal feed: secret per-student address, reset, readable without signing in, no scores or personal details | backend, student | ✅ DB and route tests; 🟡 not tried in a real calendar app |
+| iCal text: escaping, 75-byte folding, stable UIDs, all-day dates, no line injection | shared | ✅ tests |
+| Class links: add, edit, remove by assigned moderators and admins; https only; task must belong to the project; audited | backend, admin | ✅ DB tests; admin page |
+| Class links on the project page (students of that course only) | student | ✅ |
+| Class links copied when a cohort is cloned | | ✅ not copied, as the spec says |
+| Moderators and admins adding calendar events | admin | ⬜ events are still admin-managed |
+| Saturday Challenge windows on the calendar | | ⬜ Phase 6 |
+| Day view, drag to reschedule | | ⬜ not in the spec for students |
+| Projects tab, Curriculum tab, Settings | | ⬜ next slice |
+| Rate limiting of the public feed endpoint | | ⬜ see report |
 
 ## Later phases (not started, per instruction)
 | Phase | Scope | Status |

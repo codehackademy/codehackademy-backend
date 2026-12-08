@@ -48,6 +48,9 @@ update public.settings set value = '0' where key in ('submission_cooldown_second
 select test.mk_human('f4000000-0000-0000-0000-000000000001', 'PEER') as cp \gset
 select test.submit_human('c4000000-0000-0000-0000-000000000001', test.task(:'cp', 1)) as sub \gset
 select test.eq((select phase from public.submissions where id = :'sub'), null::smallint, 'a peer submission has no phase until its review is submitted');
+select test.as_user('c4000000-0000-0000-0000-000000000001');
+select test.eq(public.my_review_link(:'sub'), null::text, 'before a link is created there is nothing to show');
+reset role;
 
 select test.as_user('c4000000-0000-0000-0000-000000000002');
 select test.throws($$select public.create_review_link('$$ || :'sub' || $$')$$, 'TS404', 'only the author can create the link');
@@ -58,9 +61,20 @@ select public.create_review_link(:'sub') as tok \gset
 reset role;
 select test.eq(:'tok' ~ '^[0-9a-f]{64}$', true, 'the token is 256 bits of randomness');
 select test.eq((select count(*) from public.review_links where submission_id = :'sub' and token_hash = sha256(convert_to(:'tok', 'UTF8'))), 1::bigint, 'only the SHA-256 hash is stored');
-select test.eq((select count(*) from public.review_links where review_links::text like '%' || :'tok' || '%'), 0::bigint, 'the token itself is stored nowhere');
+select test.eq((select token from public.review_links where submission_id = :'sub'), :'tok', 'the token is kept so the author can see their link again');
 select test.as_user('c4000000-0000-0000-0000-000000000001');
-select test.throws($$select public.create_review_link('$$ || :'sub' || $$')$$, 'TS409', 'the link is generated once');
+select test.eq(public.create_review_link(:'sub'), :'tok', 'asking again returns the same link: it is generated once and stays the same');
+select test.eq(public.my_review_link(:'sub'), :'tok', 'the author can read it back on any visit');
+select test.eq((select count(*) from public.review_links where submission_id = :'sub'), 1::bigint, 'and there is still exactly one link');
+select test.throws($$select token from public.review_links$$, '42501', 'but no browser role can select the token column, even the author');
+select test.throws($$select * from public.review_links$$, '42501', 'nor read the whole row');
+select test.as_user('c4000000-0000-0000-0000-000000000002');
+select test.throws($$select public.my_review_link('$$ || :'sub' || $$')$$, 'TS404', 'another student cannot read the author''s link');
+select test.as_user('b4000000-0000-0000-0000-000000000001');
+select test.throws($$select public.my_review_link('$$ || :'sub' || $$')$$, 'TS404', 'nor can a moderator');
+select test.throws($$select token from public.review_links$$, '42501', 'or select the column');
+select test.as_anon();
+select test.throws($$select public.my_review_link('$$ || :'sub' || $$')$$, '42501', 'a signed-out visitor cannot ask for it');
 reset role;
 
 -- who may open it
@@ -110,6 +124,9 @@ select test.eq((select count(*) from public.review_scores where review_id = :'re
 select test.eq((select used_at is not null and closed_at is not null from public.review_links where submission_id = :'sub'), true, 'the link is used and closed');
 select test.eq((select live_score from public.project_scores where student_id = 'c4000000-0000-0000-0000-000000000001' and cohort_project_id = :'cp'), 125::numeric, 'the review counts towards the live score');
 select test.eq((select count(*) from public.notifications where user_id = 'c4000000-0000-0000-0000-000000000001' and type = 'PEER_REVIEW_RECEIVED'), 1::bigint, 'the author is notified');
+select test.as_user('c4000000-0000-0000-0000-000000000001');
+select test.eq(public.my_review_link(:'sub'), null::text, 'once the review is submitted the author is no longer shown a link');
+select test.throws($$select public.create_review_link('$$ || :'sub' || $$')$$, 'TS409', 'and cannot create another');
 select test.as_user('c4000000-0000-0000-0000-000000000002');
 select test.throws_msg($$select public.open_review_link('$$ || :'tok' || $$')$$, 'TS410', 'REVIEW_LINK_CLOSED', 'vector 26: a link opened again after the review is closed');
 select test.throws_msg($$select public.submit_peer_review('$$ || :'tok' || $$', '$$ || :'ok' || $$', 'A second attempt at the same review.')$$, 'TS410', 'REVIEW_LINK_CLOSED', 'and a second review cannot be submitted');
@@ -159,6 +176,9 @@ select test.eq((select status::text from public.submissions where id = :'old'), 
 select test.eq((select closed_at is not null from public.review_links where submission_id = :'old'), true, 'and its link is revoked');
 select test.eq((select status::text from public.submissions where id = :'new'), 'SUBMITTED', 'the new submission starts afresh');
 select test.eq((select attempt_no from public.submissions where id = :'new'), 1, 'a cancelled attempt does not use up an attempt');
+select test.as_user('c4000000-0000-0000-0000-000000000001');
+select test.eq(public.my_review_link(:'old'), null::text, 'a revoked link is no longer shown');
+reset role;
 select test.as_user('c4000000-0000-0000-0000-000000000002');
 select test.throws_msg($$select public.open_review_link('$$ || :'tok' || $$')$$, 'TS410', 'REVIEW_LINK_CLOSED', 'a revoked link can no longer be opened');
 rollback;
@@ -501,6 +521,26 @@ reset role;
 select test.throws($$update public.reviews set computed_score = 1$$, '42501', 'reviews are append-only even for the owner');
 select test.throws($$delete from public.review_scores$$, '42501', 'review scores too');
 select test.throws($$delete from public.reviewer_reliability$$, '42501', 'and the reliability record');
+rollback;
+
+------------------------------------------------------------------ links created before tokens were kept
+begin; reset role;
+update public.settings set value = '0' where key in ('submission_cooldown_seconds', 'spot_check_rate');
+select test.mk_human('f4000000-0000-0000-0000-000000000001', 'PEER') as cp \gset
+select test.submit_human('c4000000-0000-0000-0000-000000000001', test.task(:'cp', 1)) as sub \gset
+select test.as_user('c4000000-0000-0000-0000-000000000001');
+select public.create_review_link(:'sub') as old \gset
+reset role;
+update public.review_links set token = null;
+select test.as_user('c4000000-0000-0000-0000-000000000001');
+select test.eq(public.my_review_link(:'sub'), null::text, 'a legacy link with no stored token shows nothing');
+select public.create_review_link(:'sub') as fresh \gset
+select test.eq(:'fresh' <> :'old', true, 'asking again replaces it with a new link');
+select test.eq(public.my_review_link(:'sub'), :'fresh', 'which is then shown on every visit');
+select test.as_user('c4000000-0000-0000-0000-000000000002');
+select test.throws_msg($$select public.open_review_link('$$ || :'old' || $$')$$, 'TS404', 'NOT_FOUND', 'the old URL stops working');
+select test.eq(public.open_review_link(:'fresh') ->> 'author_name', 'X Student One', 'and the new one works');
+reset role;
 rollback;
 
 ------------------------------------------------------------------ what the moderator screens read (admin app)
