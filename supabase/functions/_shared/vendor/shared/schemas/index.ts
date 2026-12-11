@@ -4,3 +4,4 @@ export * from "./auth.ts";
 export * from "./content.ts";
 export * from "./interest.ts";
 export * from "./onboarding.ts";
+export * from "./settings.ts";

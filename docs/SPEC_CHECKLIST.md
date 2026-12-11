@@ -141,6 +141,25 @@ Verification legend: **DB** = Postgres 16 RLS tests, **UT** = unit tests, **E2E*
 | Projects tab, Curriculum tab, Settings | | ⬜ next slice |
 | Rate limiting of the public feed endpoint | | ⬜ see report |
 
+## Phase 4 slice C: Projects, Curriculum, Settings (see PHASE4C_REPORT.md)
+| Requirement | Repo | Status |
+|---|---|---|
+| Projects tab: every project opened so far with phase, tasks done, live score out of the phase maximum | shared, student | ✅ unit and render tests |
+| Projects tab: whether each project is counted into the cumulative score, in words | shared | ✅ tests |
+| Projects tab: filter by phase, status (finished, counted) and course; unknown filter values ignored | shared | ✅ tests |
+| Phase 3 "Refresh cumulative score" on the Projects tab, only where newer work is not counted, returning to the tab | shared, student | ✅ tests |
+| Curriculum tab: Unlocked and Locked groups per course with a course switcher; locked shows title and unlock date only | shared, student, backend | ✅ tests; reuses `my_curriculum`; the course page now uses the same view |
+| Settings: name, country, city, time zone | shared, student | ✅ only those four columns can be sent; the database refuses the rest |
+| Settings: change password, asks for the current one, signs other devices out | student | ✅ tests; 🟡 not tried against a real auth service |
+| Settings: GitHub username read-only, change by request | backend, student | ✅ DB and unit tests |
+| Moderators and admins approve or decline GitHub username requests; reason shown to the student; audited | backend, admin | ✅ DB tests; admin page |
+| Name uniqueness (any letter case) re-checked at approval; old submissions keep their username | backend | ✅ DB tests |
+| Checking the new username exists on GitHub | | ⬜ needs the GitHub integration (Phase 2 slice B); the approver gets a link to look |
+| Notification preferences (mute email by type) | | ⬜ no email channel yet |
+| Theme (light, dark, system) | | ⬜ needs dark colour tokens in the design system |
+| Email address change | | ⬜ stays with moderators; not in the spec's student settings |
+| Profile photo | | ⬜ not requested |
+
 ## Later phases (not started, per instruction)
 | Phase | Scope | Status |
 |---|---|---|

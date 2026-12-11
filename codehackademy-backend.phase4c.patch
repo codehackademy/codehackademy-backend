@@ -1,0 +1,378 @@
+diff --git a/docs/PHASE4C_REPORT.md b/docs/PHASE4C_REPORT.md
+new file mode 100644
+index 0000000..a5aea8c
+--- /dev/null
++++ b/docs/PHASE4C_REPORT.md
+@@ -0,0 +1,31 @@
++# Phase 4, slice C: Projects, Curriculum and Settings
++
++## What was built
++- **backend** migration `20261201000100_github_username_requests.sql`: `github_username_requests` with `request_github_username_change`, `cancel_github_username_request` and `decide_github_username_change`. A student asks; an admin or a moderator of the student's course approves or declines; the student is told either way. The new error code `GITHUB_USERNAME_TAKEN` was added to the shared list.
++- **shared**: Projects model and view (`toProjectRows`, filters, `countedText`), Curriculum model and view with a course switcher, settings schemas (profile, password, GitHub request), notification text for the GitHub decisions, new nav tabs and icons.
++- **student**: `/projects`, `/curriculum`, `/settings`; the course page now uses the shared Curriculum view; the Refresh action can return to the Projects tab.
++- **admin**: `/github-requests` for moderators and admins, in both navs.
++
++## Decisions worth knowing
++1. **The GitHub username is never editable by the student.** The database already refused direct edits; the only route is a request that a person approves. One open request per student. An approved username is checked for uniqueness (any letter case) again at approval, since someone else may have taken it in between. Submissions already made keep the username they were made with.
++2. **No automatic GitHub check yet.** The spec says usernames are verified against GitHub. That needs a network call from an Edge Function (Phase 2 slice B), so for now the approver sees a link to the account and decides. The page says so.
++3. **Changing the password asks for the current one**, then signs out the student's other devices. The email address comes from the signed-in profile, never from the form.
++4. **Profile saves send exactly four columns** (name, country, city, time zone). A test sends a crafted form with role, status, email and GitHub username and checks none of them are sent; the database refuses them anyway.
++5. **Left out on purpose:** email notification preferences (there is no email channel, so a toggle would do nothing) and the theme choice (the design system has no dark colours). Both are listed as gaps rather than shown as controls that do not work.
++6. **Counted wording.** A project is "counted" once it has been counted at a stage. Phase 1 projects say they are counted when Phase 1 ends; a project past that without a count says "being counted"; a Phase 3 project with newer work says so and offers Refresh.
++7. **Email address stays read-only**, with a note to contact a moderator.
++
++## Verified
++Shared 223 tests, backend 19, student 232, admin 99, database 668 assertions (610 earlier plus 58 new). Type check and lint pass in all four; student and admin production builds pass. The vendored shared copy in the backend was re-synced (9 files) because the error code list and a new schema changed.
++
++Found by the tests: an assertion that a moderator's direct profile edit raises an error was wrong (row-level security makes it update nothing, which is the right behaviour), so it now checks the username is unchanged.
++
++## Not verified
++- The pages in a browser against a real Supabase project, including the time zone field and the password change against a real auth service (some Supabase projects require recent sign-in to change a password; the action signs in with the current password first, which satisfies that).
++- GitHub Actions and the `pg_cron` jobs.
++
++## Known gaps
++- Notification preferences, theme, profile photo and email change (see decisions 5 and 7).
++- Verifying a username against GitHub.
++- A moderator can only reach GitHub requests from the requests page; there is no bell for staff yet, so the `GITHUB_CHANGE_REQUESTED` notice is stored but not shown.
++- The Projects tab lists all projects at once; very long courses may want paging.
+diff --git a/docs/SPEC_CHECKLIST.md b/docs/SPEC_CHECKLIST.md
+index 55f5395..e0ef9db 100644
+--- a/docs/SPEC_CHECKLIST.md
++++ b/docs/SPEC_CHECKLIST.md
+@@ -141,6 +141,25 @@ Verification legend: **DB** = Postgres 16 RLS tests, **UT** = unit tests, **E2E*
+ | Projects tab, Curriculum tab, Settings | | ⬜ next slice |
+ | Rate limiting of the public feed endpoint | | ⬜ see report |
+ 
++## Phase 4 slice C: Projects, Curriculum, Settings (see PHASE4C_REPORT.md)
++| Requirement | Repo | Status |
++|---|---|---|
++| Projects tab: every project opened so far with phase, tasks done, live score out of the phase maximum | shared, student | ✅ unit and render tests |
++| Projects tab: whether each project is counted into the cumulative score, in words | shared | ✅ tests |
++| Projects tab: filter by phase, status (finished, counted) and course; unknown filter values ignored | shared | ✅ tests |
++| Phase 3 "Refresh cumulative score" on the Projects tab, only where newer work is not counted, returning to the tab | shared, student | ✅ tests |
++| Curriculum tab: Unlocked and Locked groups per course with a course switcher; locked shows title and unlock date only | shared, student, backend | ✅ tests; reuses `my_curriculum`; the course page now uses the same view |
++| Settings: name, country, city, time zone | shared, student | ✅ only those four columns can be sent; the database refuses the rest |
++| Settings: change password, asks for the current one, signs other devices out | student | ✅ tests; 🟡 not tried against a real auth service |
++| Settings: GitHub username read-only, change by request | backend, student | ✅ DB and unit tests |
++| Moderators and admins approve or decline GitHub username requests; reason shown to the student; audited | backend, admin | ✅ DB tests; admin page |
++| Name uniqueness (any letter case) re-checked at approval; old submissions keep their username | backend | ✅ DB tests |
++| Checking the new username exists on GitHub | | ⬜ needs the GitHub integration (Phase 2 slice B); the approver gets a link to look |
++| Notification preferences (mute email by type) | | ⬜ no email channel yet |
++| Theme (light, dark, system) | | ⬜ needs dark colour tokens in the design system |
++| Email address change | | ⬜ stays with moderators; not in the spec's student settings |
++| Profile photo | | ⬜ not requested |
++
+ ## Later phases (not started, per instruction)
+ | Phase | Scope | Status |
+ |---|---|---|
+diff --git a/supabase/functions/_shared/vendor/shared/constants.ts b/supabase/functions/_shared/vendor/shared/constants.ts
+index ba3706c..d6ba2cf 100644
+--- a/supabase/functions/_shared/vendor/shared/constants.ts
++++ b/supabase/functions/_shared/vendor/shared/constants.ts
+@@ -47,6 +47,7 @@ export const ERROR_CODES = [
+   "NOT_FOUND",
+   "CONFLICT",
+   "GITHUB_USER_NOT_FOUND",
++  "GITHUB_USERNAME_TAKEN",
+   "GITHUB_UNAVAILABLE",
+   "INTERNAL",
+ ] as const;
+diff --git a/supabase/functions/_shared/vendor/shared/schemas/index.ts b/supabase/functions/_shared/vendor/shared/schemas/index.ts
+index 1733faa..c9d3c3a 100644
+--- a/supabase/functions/_shared/vendor/shared/schemas/index.ts
++++ b/supabase/functions/_shared/vendor/shared/schemas/index.ts
+@@ -4,3 +4,4 @@ export * from "./auth.ts";
+ export * from "./content.ts";
+ export * from "./interest.ts";
+ export * from "./onboarding.ts";
++export * from "./settings.ts";
+diff --git a/supabase/functions/_shared/vendor/shared/schemas/settings.ts b/supabase/functions/_shared/vendor/shared/schemas/settings.ts
+new file mode 100644
+index 0000000..7aee4f8
+--- /dev/null
++++ b/supabase/functions/_shared/vendor/shared/schemas/settings.ts
+@@ -0,0 +1,28 @@
++// GENERATED by scripts/sync-shared.mjs from the `shared` submodule. Do not edit; run `pnpm sync:shared`.
++import { z } from "zod";
++import { isValidTimeZone } from "../time.ts";
++import { passwordSchema } from "./auth.ts";
++import { githubUsernameSchema } from "./onboarding.ts";
++
++/** The student Settings page (spec 13.3). The same rules run in the browser form, the server action and, for the username, the database. */
++
++export const profileSettingsSchema = z.object({
++  name: z.string().trim().min(2, "Enter your name.").max(80, "Keep your name under 80 characters."),
++  country: z.string().trim().min(2, "Enter your country.").max(80),
++  city: z.string().trim().min(2, "Enter your city.").max(80),
++  timezone: z.string().refine(isValidTimeZone, "Choose a valid time zone."),
++});
++export type ProfileSettingsInput = z.infer<typeof profileSettingsSchema>;
++
++export const changePasswordSchema = z
++  .object({ current: z.string().min(1, "Enter your current password.").max(200), password: passwordSchema, confirm: z.string() })
++  .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "Passwords do not match." })
++  .refine((v) => v.password !== v.current, { path: ["password"], message: "Choose a password you have not used just now." });
++export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
++
++/** A request to change the GitHub username. A moderator decides; nothing changes until they approve. */
++export const githubChangeSchema = z.object({
++  username: githubUsernameSchema,
++  reason: z.string().trim().max(500, "Keep the reason under 500 characters.").optional(),
++});
++export type GithubChangeInput = z.infer<typeof githubChangeSchema>;
+diff --git a/supabase/migrations/20261201000100_github_username_requests.sql b/supabase/migrations/20261201000100_github_username_requests.sql
+new file mode 100644
+index 0000000..32b7328
+--- /dev/null
++++ b/supabase/migrations/20261201000100_github_username_requests.sql
+@@ -0,0 +1,93 @@
++-- Phase 4, slice C: GitHub username change requests (spec 13.3, 10.4).
++-- The GitHub username is read-only for students. Changing it is a request that a moderator of the student's course, or an admin,
++-- must approve, so a student cannot borrow someone else's repository. Submissions keep the username they were made with.
++-- Not done here: confirming the new username exists on GitHub. That needs a network call from an Edge Function (Phase 2 slice B);
++-- until then the approver is shown a link to the account to check it by eye.
++
++create type public.request_status as enum ('PENDING', 'APPROVED', 'REJECTED', 'CANCELLED');
++
++create table public.github_username_requests (
++  id uuid primary key default gen_random_uuid(),
++  student_id uuid not null references public.profiles (id) on delete cascade,
++  old_username text,
++  new_username text not null check (new_username ~* '^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$'),
++  reason text check (char_length(reason) <= 500),
++  status public.request_status not null default 'PENDING',
++  decided_by uuid references public.profiles (id) on delete set null,
++  decision_note text check (char_length(decision_note) <= 500),
++  requested_at timestamptz not null default now(),
++  decided_at timestamptz
++);
++-- One open request per student.
++create unique index github_requests_one_pending on public.github_username_requests (student_id) where status = 'PENDING';
++create index github_requests_student_idx on public.github_username_requests (student_id, requested_at desc);
++
++alter table public.github_username_requests enable row level security;
++-- A student reads their own; an admin or a moderator of the student's course reads theirs. Nobody writes the table directly.
++create policy github_requests_select on public.github_username_requests for select to authenticated using (
++  student_id = auth.uid() or public.is_admin() or public.moderates_student(student_id));
++
++create function public.request_github_username_change(p_username text, p_reason text default null) returns uuid
++language plpgsql security definer set search_path = public as $$
++declare v_me uuid := auth.uid(); p public.profiles; v_new text := btrim(coalesce(p_username, '')); v_id uuid; m record;
++begin
++  if v_me is null then raise exception 'UNAUTHENTICATED' using errcode = '42501'; end if;
++  select * into p from public.profiles where id = v_me and role = 'STUDENT';
++  if not found then raise exception 'FORBIDDEN' using errcode = 'TS403'; end if;
++  if p.status <> 'ACTIVE' then raise exception 'ACCOUNT_SUSPENDED' using errcode = 'TS403'; end if;
++  if v_new !~* '^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$' or char_length(coalesce(p_reason, '')) > 500 or lower(v_new) = lower(coalesce(p.github_username, '')) then
++    raise exception 'VALIDATION_FAILED' using errcode = 'TS400';
++  end if;
++  if exists (select 1 from public.profiles where lower(github_username) = lower(v_new) and id <> v_me) then
++    raise exception 'GITHUB_USERNAME_TAKEN' using errcode = 'TS409';
++  end if;
++  begin
++    insert into public.github_username_requests (student_id, old_username, new_username, reason)
++    values (v_me, p.github_username, v_new, nullif(btrim(coalesce(p_reason, '')), '')) returning id into v_id;
++  exception when unique_violation then
++    raise exception 'CONFLICT' using errcode = 'TS409';                  -- a request is already waiting
++  end;
++  for m in select distinct ma.moderator_id from public.enrollments e join public.moderator_assignments ma on ma.cohort_course_id = e.cohort_course_id
++           where e.student_id = v_me and e.status = 'ACTIVE' loop
++    perform public.notify(m.moderator_id, 'GITHUB_CHANGE_REQUESTED', jsonb_build_object('request_id', v_id, 'student_id', v_me, 'new_username', v_new));
++  end loop;
++  return v_id;
++end $$;
++
++create function public.cancel_github_username_request() returns void language plpgsql security definer set search_path = public as $$
++begin
++  if auth.uid() is null then raise exception 'UNAUTHENTICATED' using errcode = '42501'; end if;
++  update public.github_username_requests set status = 'CANCELLED', decided_at = now() where student_id = auth.uid() and status = 'PENDING';
++end $$;
++
++create function public.decide_github_username_change(p_request uuid, p_approve boolean, p_note text default null) returns void
++language plpgsql security definer set search_path = public as $$
++declare v_me uuid := auth.uid(); r public.github_username_requests; v_note text := nullif(btrim(coalesce(p_note, '')), '');
++begin
++  if v_me is null then raise exception 'UNAUTHENTICATED' using errcode = '42501'; end if;
++  select * into r from public.github_username_requests where id = p_request for update;
++  if not found or not (public.is_admin() or public.moderates_student(r.student_id)) then
++    raise exception 'NOT_FOUND' using errcode = 'TS404';                 -- not assigned: indistinguishable from missing
++  end if;
++  if r.status <> 'PENDING' then raise exception 'CONFLICT' using errcode = 'TS409'; end if;
++  if char_length(coalesce(v_note, '')) > 500 then raise exception 'VALIDATION_FAILED' using errcode = 'TS400'; end if;
++
++  if p_approve then
++    -- Checked again now: someone else may have taken the username since it was requested.
++    if exists (select 1 from public.profiles where lower(github_username) = lower(r.new_username) and id <> r.student_id) then
++      raise exception 'GITHUB_USERNAME_TAKEN' using errcode = 'TS409';
++    end if;
++    update public.profiles set github_username = r.new_username where id = r.student_id;     -- audited by the profiles trigger, with this person as actor
++  end if;
++  update public.github_username_requests
++  set status = case when p_approve then 'APPROVED' else 'REJECTED' end::public.request_status, decided_by = v_me, decision_note = v_note, decided_at = now()
++  where id = p_request;
++  perform public.notify(r.student_id, case when p_approve then 'GITHUB_CHANGE_APPROVED' else 'GITHUB_CHANGE_REJECTED' end,
++                        jsonb_build_object('request_id', r.id, 'new_username', r.new_username, 'note', v_note));
++end $$;
++
++revoke all on all functions in schema public from public;
++grant select on public.github_username_requests to authenticated;
++grant all on public.github_username_requests to service_role;
++grant execute on function public.request_github_username_change(text, text), public.cancel_github_username_request(),
++  public.decide_github_username_change(uuid, boolean, text) to authenticated, service_role;
+diff --git a/tests/db/80_github_requests.test.sql b/tests/db/80_github_requests.test.sql
+new file mode 100644
+index 0000000..a46655b
+--- /dev/null
++++ b/tests/db/80_github_requests.test.sql
+@@ -0,0 +1,151 @@
++\set ON_ERROR_STOP on
++-- Phase 4 slice C: GitHub username change requests. Reuses the earlier fixtures: students c4..01 (xstudent1) and c4..02 (xstudent2)
++-- in cohort A, c4..03 (xstudent3) in cohort B; Moderator A moderates cohort A, Moderator B cohort B; one admin. Every block is rolled back.
++
++reset role;
++create function test.note_count(p_user uuid, p_type text) returns bigint language sql stable security definer as $$
++  select count(*) from public.notifications where user_id = p_user and type = p_type $$;
++grant execute on all functions in schema test to public;
++
++------------------------------------------------------------------ asking
++begin; reset role;
++select test.as_user('c4000000-0000-0000-0000-000000000001');
++select public.request_github_username_change('new-name-1', 'I renamed my account') as r \gset
++reset role;
++select test.eq((select status::text || ' ' || old_username || ' -> ' || new_username from public.github_username_requests where id = :'r'), 'PENDING xstudent1 -> new-name-1', 'a student asks to change their username');
++select test.eq((select github_username from public.profiles where id = 'c4000000-0000-0000-0000-000000000001'), 'xstudent1', 'and nothing changes until someone approves');
++select test.eq((select reason from public.github_username_requests where id = :'r'), 'I renamed my account', 'the reason is kept');
++select test.eq(test.note_count('b4000000-0000-0000-0000-000000000001', 'GITHUB_CHANGE_REQUESTED'), 1::bigint, 'the moderator of their course is told');
++select test.eq(test.note_count('b4000000-0000-0000-0000-000000000002', 'GITHUB_CHANGE_REQUESTED'), 0::bigint, 'a moderator of another cohort is not');
++
++select test.as_user('c4000000-0000-0000-0000-000000000001');
++select test.throws($$select public.request_github_username_change('another-name')$$, 'TS409', 'a second request while one is waiting is refused (CONFLICT)');
++select test.as_user('c4000000-0000-0000-0000-000000000002');
++select test.eq(public.request_github_username_change('new-name-1') is not null, true, 'two students may both ask for a name that is currently free');
++reset role;
++select test.as_user('c4000000-0000-0000-0000-000000000001');
++select public.cancel_github_username_request();
++reset role;
++select test.eq((select status::text from public.github_username_requests where id = :'r'), 'CANCELLED', 'a student can withdraw their request');
++select test.as_user('c4000000-0000-0000-0000-000000000001');
++select test.eq(public.request_github_username_change('after-cancel') is not null, true, 'and ask again afterwards');
++rollback;
++
++begin; reset role;
++select test.as_user('c4000000-0000-0000-0000-000000000001');
++select test.throws_msg($$select public.request_github_username_change('xstudent2')$$, 'TS409', 'GITHUB_USERNAME_TAKEN', 'a username already used by another student is refused');
++select test.throws_msg($$select public.request_github_username_change('XSTUDENT2')$$, 'TS409', 'GITHUB_USERNAME_TAKEN', 'whatever the letter case');
++select test.throws($$select public.request_github_username_change('xstudent1')$$, 'TS400', 'asking for the username you already have is refused');
++select test.throws($$select public.request_github_username_change('XStudent1')$$, 'TS400', 'whatever the letter case');
++select test.throws($$select public.request_github_username_change('has space')$$, 'TS400', 'a username with a space is refused');
++select test.throws($$select public.request_github_username_change('@someone')$$, 'TS400', 'or with an @');
++select test.throws($$select public.request_github_username_change('-leading')$$, 'TS400', 'or a leading hyphen');
++select test.throws($$select public.request_github_username_change('double--hyphen')$$, 'TS400', 'or a double hyphen');
++select test.throws($$select public.request_github_username_change(repeat('a', 40))$$, 'TS400', 'or one longer than 39 characters');
++select test.throws($$select public.request_github_username_change('')$$, 'TS400', 'or an empty one');
++select test.throws($$select public.request_github_username_change(null)$$, 'TS400', 'or none');
++select test.throws($$select public.request_github_username_change('ok-name', repeat('r', 501))$$, 'TS400', 'a reason over 500 characters is refused');
++select test.eq(test.count('select 1 from public.github_username_requests'), 0::bigint, 'refused requests leave nothing behind');
++select test.as_user('b4000000-0000-0000-0000-000000000001');
++select test.throws($$select public.request_github_username_change('mod-name')$$, 'TS403', 'a moderator has no GitHub username to change');
++select test.as_anon();
++select test.throws($$select public.request_github_username_change('anon-name')$$, '42501', 'a signed-out visitor cannot ask');
++reset role;
++update public.profiles set status = 'SUSPENDED', suspension_reason = 'test' where id = 'c4000000-0000-0000-0000-000000000001';
++select test.as_user('c4000000-0000-0000-0000-000000000001');
++select test.throws_msg($$select public.request_github_username_change('fresh-name')$$, 'TS403', 'ACCOUNT_SUSPENDED', 'a suspended student cannot ask');
++rollback;
++
++------------------------------------------------------------------ deciding
++begin; reset role;
++select test.as_user('c4000000-0000-0000-0000-000000000001');
++select public.request_github_username_change('new-name-1') as r \gset
++select test.as_user('b4000000-0000-0000-0000-000000000002');
++select test.throws($$select public.decide_github_username_change('$$ || :'r' || $$', true)$$, 'TS404', 'a moderator of another cohort cannot decide (404)');
++select test.eq(test.count('select 1 from public.github_username_requests'), 0::bigint, 'nor see the request');
++select test.as_user('c4000000-0000-0000-0000-000000000002');
++select test.throws($$select public.decide_github_username_change('$$ || :'r' || $$', true)$$, 'TS404', 'another student cannot decide');
++select test.eq(test.count('select 1 from public.github_username_requests'), 0::bigint, 'nor see it');
++select test.as_user('c4000000-0000-0000-0000-000000000001');
++select test.throws($$select public.decide_github_username_change('$$ || :'r' || $$', true)$$, 'TS404', 'the student cannot approve their own request');
++select test.eq(test.count('select 1 from public.github_username_requests'), 1::bigint, 'but sees it');
++select test.as_anon();
++select test.throws($$select public.decide_github_username_change(gen_random_uuid(), true)$$, '42501', 'a signed-out visitor cannot decide');
++
++select test.as_user('b4000000-0000-0000-0000-000000000001');
++select test.eq(test.count('select 1 from public.github_username_requests'), 1::bigint, 'the moderator of the course sees it');
++select test.throws($$select public.decide_github_username_change(gen_random_uuid(), true)$$, 'TS404', 'an unknown request is a 404');
++select public.decide_github_username_change(:'r', true, 'Checked the account.');
++reset role;
++select test.eq((select github_username from public.profiles where id = 'c4000000-0000-0000-0000-000000000001'), 'new-name-1', 'approval changes the username');
++select test.eq((select status::text || ' ' || decision_note || ' ' || decided_by::text from public.github_username_requests where id = :'r'), 'APPROVED Checked the account. b4000000-0000-0000-0000-000000000001', 'and records who decided and why');
++select test.eq((select decided_at is not null from public.github_username_requests where id = :'r'), true, 'and when');
++select test.eq(test.note_count('c4000000-0000-0000-0000-000000000001', 'GITHUB_CHANGE_APPROVED'), 1::bigint, 'the student is told');
++select test.eq((select count(*) from public.audit_logs where entity_type = 'profiles' and entity_id = 'c4000000-0000-0000-0000-000000000001' and actor_id = 'b4000000-0000-0000-0000-000000000001'), 1::bigint, 'the change is audited with the moderator as actor');
++select test.as_user('b4000000-0000-0000-0000-000000000001');
++select test.throws($$select public.decide_github_username_change('$$ || :'r' || $$', false)$$, 'TS409', 'a request already decided cannot be decided again');
++rollback;
++
++begin; reset role;
++select test.as_user('c4000000-0000-0000-0000-000000000001');
++select public.request_github_username_change('new-name-1') as r \gset
++select test.as_user('a4000000-0000-0000-0000-000000000001');
++select public.decide_github_username_change(:'r', false, 'That is not your own account.');
++reset role;
++select test.eq((select github_username from public.profiles where id = 'c4000000-0000-0000-0000-000000000001'), 'xstudent1', 'a rejection leaves the username alone');
++select test.eq((select status::text from public.github_username_requests where id = :'r'), 'REJECTED', 'and is recorded');
++select test.eq((select payload ->> 'note' from public.notifications where type = 'GITHUB_CHANGE_REJECTED'), 'That is not your own account.', 'the student is told why');
++select test.as_user('c4000000-0000-0000-0000-000000000001');
++select test.eq(public.request_github_username_change('another-try') is not null, true, 'after a rejection the student may ask again');
++select test.as_user('a4000000-0000-0000-0000-000000000001');
++select test.throws($$select public.decide_github_username_change('$$ || :'r' || $$', true, repeat('n', 501))$$, 'TS409', 'a decided request stays decided (the note limit is checked only for open ones)');
++rollback;
++
++begin; reset role;
++-- Someone else takes the name between the request and the approval.
++select test.as_user('c4000000-0000-0000-0000-000000000001');
++select public.request_github_username_change('contested-name') as r \gset
++reset role;
++update public.profiles set github_username = 'contested-name' where id = 'c4000000-0000-0000-0000-000000000002';
++select test.as_user('b4000000-0000-0000-0000-000000000001');
++select test.throws_msg($$select public.decide_github_username_change('$$ || :'r' || $$', true)$$, 'TS409', 'GITHUB_USERNAME_TAKEN', 'approval is refused if the name was taken in the meantime');
++reset role;
++select test.eq((select status::text from public.github_username_requests where id = :'r'), 'PENDING', 'the request stays open, and the username is unchanged');
++select test.eq((select github_username from public.profiles where id = 'c4000000-0000-0000-0000-000000000001'), 'xstudent1', 'for the requester');
++select test.as_user('b4000000-0000-0000-0000-000000000001');
++select public.decide_github_username_change(:'r', false, 'Already in use.');
++reset role;
++select test.eq((select status::text from public.github_username_requests where id = :'r'), 'REJECTED', 'it can still be rejected');
++rollback;
++
++begin; reset role;
++select test.as_user('c4000000-0000-0000-0000-000000000001');
++select public.request_github_username_change('note-test') as r \gset
++select test.as_user('b4000000-0000-0000-0000-000000000001');
++select test.throws($$select public.decide_github_username_change('$$ || :'r' || $$', true, repeat('n', 501))$$, 'TS400', 'a decision note over 500 characters is refused');
++reset role;
++select test.eq((select status::text from public.github_username_requests where id = :'r'), 'PENDING', 'and the request is still waiting');
++rollback;
++
++------------------------------------------------------------------ nobody changes it any other way
++begin; reset role;
++select test.as_user('c4000000-0000-0000-0000-000000000001');
++select test.throws($$update public.profiles set github_username = 'sneaky' where id = auth.uid()$$, '42501', 'a student still cannot change the username directly');
++select test.throws($$insert into public.github_username_requests (student_id, new_username, status) values (auth.uid(), 'sneaky', 'APPROVED')$$, '42501', 'nor write an approved request');
++select test.throws($$update public.github_username_requests set status = 'APPROVED'$$, '42501', 'nor approve one by editing the table');
++select test.throws($$delete from public.github_username_requests$$, '42501', 'nor delete one');
++select test.as_user('b4000000-0000-0000-0000-000000000001');
++update public.profiles set github_username = 'sneaky' where id = 'c4000000-0000-0000-0000-000000000001';       -- matches no rows for a moderator
++reset role;
++select test.eq((select github_username from public.profiles where id = 'c4000000-0000-0000-0000-000000000001'), 'xstudent1', 'a moderator cannot edit it directly either: the update changes nothing');
++select test.as_user('b4000000-0000-0000-0000-000000000001');
++select test.as_anon();
++select test.throws($$select 1 from public.github_username_requests$$, '42501', 'a signed-out visitor cannot read requests');
++rollback;
++
++------------------------------------------------------------------ what the moderator screen embeds
++reset role;
++-- The admin app embeds student and decider names through these foreign keys; renaming them would break the page.
++select test.eq((select count(*) from pg_constraint where conname in ('github_username_requests_student_id_fkey', 'github_username_requests_decided_by_fkey')), 2::bigint, 'the foreign keys the requests page embeds exist under their expected names');
++
++select 'ALL GITHUB USERNAME REQUEST DATABASE TESTS PASSED' as result;
