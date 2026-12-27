@@ -31,3 +31,13 @@ content_path = "./supabase/templates/recovery.html"
 
 [functions.github-projects]
 verify_jwt = true
+
+[functions.submit-assignment]
+verify_jwt = true
+
+[functions.connect-github]
+verify_jwt = true
+
+# Internal cron requests use a separate server-only bearer credential.
+[functions.dispatch-evaluations]
+verify_jwt = false

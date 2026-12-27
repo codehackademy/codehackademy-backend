@@ -1,3 +1,4 @@
+import { databaseError, type Rpc } from "./submission.ts";
 // Real wiring for the handlers (Deno on Supabase Edge Functions). Not imported by unit tests.
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import type { Caller, InviteDeps } from "./invite-user.ts";
@@ -81,5 +82,16 @@ export function onboardingDeps(): OnboardingDeps {
     async completeProfile(id, p) { const { error } = await sb.from("profiles").update(p).eq("id", id); if (error) throw error; },
     async writeAudit(e) { await sb.from("audit_logs").insert(e); },
     now: () => new Date(),
+  };
+}
+
+
+
+// All trusted database calls use the service client only after request authentication.
+export function submissionRpc(sb:SupabaseClient):Rpc {
+  return async(name,args)=>{
+    const {data,error}=await sb.rpc(name,args);
+    if(error) databaseError(error.code,error.message);
+    return data;
   };
 }
