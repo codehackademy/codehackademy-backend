@@ -13,8 +13,18 @@ PSQL=("$PGBIN/psql" -h "$DIR" -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q -X)
 run "${PSQL[@]}" -d postgres -c "create database chk_test" >/dev/null
 q() { run "${PSQL[@]}" -d chk_test "$@"; }
 q -f "$ROOT/tests/db/00_supabase_stub.sql"
+if [[ "${REAL_PGMQ:-0}" != "1" ]]; then q -f "$ROOT/tests/db/01_pgmq_stub.sql"; fi
 for f in "$ROOT"/supabase/migrations/*.sql; do echo "migrate: $(basename "$f")"; q -f "$f"; done
 for t in "$ROOT"/tests/db/*.test.sql; do
   echo "== $(basename "$t")"
   q -f "$t" 2>&1 | sed -E 's/^psql:[^ ]+ //' | grep -E "ok - |FAIL|ERROR|PASSED"
 done
+# Overlap two actual psql sessions on one student/task in this disposable cluster.
+q -f "$ROOT/tests/db/95_race.sql" >/dev/null
+q -Atc "select test.race_submit()" >"$DIR/first" & one=$!
+q -Atc "select test.race_submit()" >"$DIR/second" & two=$!
+wait "$one"
+wait "$two"
+test "$(sort "$DIR/first" "$DIR/second")" = $'accepted\nconflict'
+q -c "select test.eq((select count(*) from public.evaluations),1::bigint,'two sessions create one evaluation')"
+q -c "select test.eq((select count(*) from public.submissions where task_id=(select task from test.race_inputs)),1::bigint,'one permanent submission')"
