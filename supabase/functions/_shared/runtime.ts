@@ -15,7 +15,7 @@ const env = (k: string) => {
 export const serviceClient = (): SupabaseClient =>
   createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false, autoRefreshToken: false } });
 
-async function authenticate(sb: SupabaseClient, req: Request): Promise<(Caller & { onboarded: boolean }) | null> {
+export async function authenticate(sb: SupabaseClient, req: Request): Promise<(Caller & { onboarded: boolean }) | null> {
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) return null;
   const { data: auth } = await sb.auth.getUser(token);
