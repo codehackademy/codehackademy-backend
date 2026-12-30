@@ -21,7 +21,7 @@ select test.throws(format('update public.projects set github_version_id=%L where
 select test.throws(format('update public.tasks set status=%L where id=%L','PUBLISHED',:'tid'),'23514','direct publication cannot bypass validation');
 select test.throws(format('insert into public.test_cases(task_id,name,kind) values(%L,%L,%L)',:'tid','invalid','FUNCTION'),'23514','no private tests on linked tasks');
 reset role;
-insert into public.github_reference_passes select id,github_version_id,github_task_folder,github_config_id,gen_random_uuid(),100 from public.tasks where id=:'tid';
+insert into public.github_reference_passes select id,github_version_id,github_task_folder,github_config_id,gen_random_uuid(),100,'bad1e0168adcd72ca8f32a13de4c6535ee55f301238bc7343207433d3eb6d227' from public.tasks where id=:'tid';
 select test.as_user('a0000000-0000-0000-0000-000000000001');
 select test.eq((select count(*) from public.task_publish_problems(:'tid')),0::bigint,'trusted exact pass accepted');
 update public.projects set github_version_id=:'compatible' where id=:'pid';

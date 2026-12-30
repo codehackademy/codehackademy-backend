@@ -364,21 +364,35 @@ rollback;
 begin; reset role;
 update public.settings set value = '0' where key = 'submission_cooldown_seconds';
 select test.mk_cp('f4000000-0000-0000-0000-000000000001', 1, 1) as cp \gset
-select test.grade('c4000000-0000-0000-0000-000000000001', test.task(:'cp', 1), 4) as best \gset
-select test.grade('c4000000-0000-0000-0000-000000000001', test.task(:'cp', 1), 2) as other \gset
-select test.eq((select live_score from public.project_scores where student_id = 'c4000000-0000-0000-0000-000000000001' and cohort_project_id = :'cp'), 200::numeric, 'the best submission sets the score');
-select test.as_user('b4000000-0000-0000-0000-000000000002');
-select test.throws($$select public.invalidate_submission('$$ || :'best' || $$', 'Another cohort''s moderator.')$$, 'TS404', 'a moderator of another cohort cannot invalidate');
+select test.grade('c4000000-0000-0000-0000-000000000001', test.task(:'cp', 1), 4) as earlier \gset
+select test.grade('c4000000-0000-0000-0000-000000000001', test.task(:'cp', 1), 2) as latest \gset
+select test.eq((select live_score from public.project_scores where student_id = 'c4000000-0000-0000-0000-000000000001' and cohort_project_id = :'cp'), 100::numeric, 'the later 2/4 submission replaces 4/4');
+select test.eq((select current_submission_id from public.task_scores where cohort_project_id=:'cp'
+ and student_id='c4000000-0000-0000-0000-000000000001' and task_id=test.task(:'cp',1)), :'latest'::uuid, 'latest valid submission is current');
+savepoint invalidate_latest;
 select test.as_user('b4000000-0000-0000-0000-000000000001');
-select test.throws($$select public.invalidate_submission('$$ || :'best' || $$', 'short')$$, 'TS400', 'a reason is required');
-select public.invalidate_submission(:'best', 'Copied from another student.');
+select public.invalidate_submission(:'latest', 'Invalidating the latest grade.');
 reset role;
-select test.eq((select status::text || ' ' || error_code from public.submissions where id = :'best'), 'CANCELLED INVALIDATED', 'the submission is cancelled');
-select test.eq((select live_score from public.project_scores where student_id = 'c4000000-0000-0000-0000-000000000001' and cohort_project_id = :'cp'), 100::numeric, 'and excluded from the best-score calculation');
-select test.eq((select count(*) from public.audit_logs where action = 'SUBMISSION_INVALIDATED' and entity_id = :'best'), 1::bigint, 'the invalidation is audited');
+select test.eq((select current_submission_id from public.task_scores where cohort_project_id=:'cp'
+ and student_id='c4000000-0000-0000-0000-000000000001' and task_id=test.task(:'cp',1)), :'earlier'::uuid, 'invalidating current restores previous valid submission');
+select test.eq((select live_score from public.project_scores where student_id='c4000000-0000-0000-0000-000000000001'
+ and cohort_project_id=:'cp'),200::numeric,'previous 4/4 returns after current invalidation');
+rollback to invalidate_latest;
+release savepoint invalidate_latest;
+select test.as_user('b4000000-0000-0000-0000-000000000002');
+select test.throws($$select public.invalidate_submission('$$ || :'earlier' || $$', 'Another cohort''s moderator.')$$, 'TS404', 'a moderator of another cohort cannot invalidate');
+select test.as_user('b4000000-0000-0000-0000-000000000001');
+select test.throws($$select public.invalidate_submission('$$ || :'earlier' || $$', 'short')$$, 'TS400', 'a reason is required');
+select public.invalidate_submission(:'earlier', 'Copied from another student.');
+reset role;
+select test.eq((select status::text || ' ' || error_code from public.submissions where id = :'earlier'), 'CANCELLED INVALIDATED', 'the submission is cancelled');
+select test.eq((select live_score from public.project_scores where student_id = 'c4000000-0000-0000-0000-000000000001' and cohort_project_id = :'cp'), 100::numeric, 'invalidating an older grade leaves the current score intact');
+select test.eq((select current_submission_id from public.task_scores where cohort_project_id=:'cp'
+ and student_id='c4000000-0000-0000-0000-000000000001' and task_id=test.task(:'cp',1)), :'latest'::uuid, 'current submission survives older invalidation');
+select test.eq((select count(*) from public.audit_logs where action = 'SUBMISSION_INVALIDATED' and entity_id = :'earlier'), 1::bigint, 'the invalidation is audited');
 select test.eq((select count(*) from public.notifications where user_id = 'c4000000-0000-0000-0000-000000000001' and type = 'SUBMISSION_INVALIDATED'), 1::bigint, 'the student is told');
 select test.as_user('b4000000-0000-0000-0000-000000000001');
-select test.throws($$select public.override_grade('$$ || :'best' || $$', 100, 'Trying to revive it.')$$, 'TS409', 'an invalidated submission cannot be overridden');
+select test.throws($$select public.override_grade('$$ || :'earlier' || $$', 100, 'Trying to revive it.')$$, 'TS409', 'an invalidated submission cannot be overridden');
 reset role;
 select test.eq((select public.create_submission('c4000000-0000-0000-0000-000000000001', test.task(:'cp', 1), 'https://github.com/stu/repo', test.sha()) is not null), true, 'the student can submit again');
 select test.start('c4000000-0000-0000-0000-000000000002', test.task(:'cp', 1)) as running \gset
