@@ -41,3 +41,11 @@ verify_jwt = true
 # Internal cron requests use a separate server-only bearer credential.
 [functions.dispatch-evaluations]
 verify_jwt = false
+
+# External GitHub identity, one-time start token or signed webhook, checked in the handler.
+[functions.arbiter-runner]
+verify_jwt = false
+
+# Private scheduler credential checked by the handler.
+[functions.process-reports]
+verify_jwt = false

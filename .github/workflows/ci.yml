@@ -16,6 +16,8 @@ jobs:
       - run: pnpm check:shared   # vendored copy used by Edge Functions must match the shared submodule
       - run: node --experimental-strip-types --test tests/github-projects.mjs
       - run: node --experimental-strip-types --test tests/assignment-queue.mjs
+      - run: node --experimental-strip-types --test tests/runner.mjs
+      - run: node --experimental-strip-types --test tests/reports.mjs
       - run: pnpm lint && pnpm typecheck && pnpm test
       - name: Database migrations and RLS tests
         run: |

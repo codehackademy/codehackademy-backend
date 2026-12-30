@@ -156,15 +156,15 @@ select test.grade('c4000000-0000-0000-0000-000000000001', test.task(:'cp', n), 4
 select test.eq((select live_score from public.project_scores where student_id = 'c4000000-0000-0000-0000-000000000001' and cohort_project_id = :'cp'), 188::numeric, 'vector 22: 2 perfect tasks in Phase 1 and 3 in Phase 2 give 188');
 rollback;
 
------------------------------------------------------------------- vector 9: best result is kept
+------------------------------------------------------------------ vector 9: current result replaces higher grade
 begin; reset role;
 update public.settings set value = '0' where key = 'submission_cooldown_seconds';
 select test.mk_cp('f4000000-0000-0000-0000-000000000001', 1, 1, 10) as cp \gset
 select test.grade('c4000000-0000-0000-0000-000000000001', test.task(:'cp', 1), 9) as first \gset
 select test.phase(:'cp', 3);
-select test.grade('c4000000-0000-0000-0000-000000000001', test.task(:'cp', 1), 6);
-select test.eq((select final_score from public.task_scores where student_id = 'c4000000-0000-0000-0000-000000000001' and task_id = test.task(:'cp', 1)), 90::numeric, 'vector 9: a later, worse attempt does not lower the best score');
-select test.eq((select best_submission_id from public.task_scores where student_id = 'c4000000-0000-0000-0000-000000000001' and task_id = test.task(:'cp', 1)), :'first'::uuid, 'the best submission is the one that earned it');
+select test.grade('c4000000-0000-0000-0000-000000000001', test.task(:'cp', 1), 6) as second \gset
+select test.eq((select final_score from public.task_scores where student_id = 'c4000000-0000-0000-0000-000000000001' and task_id = test.task(:'cp', 1)), 45::numeric, 'vector 9: later valid attempt replaces previous score');
+select test.eq((select current_submission_id from public.task_scores where student_id = 'c4000000-0000-0000-0000-000000000001' and task_id = test.task(:'cp', 1)), :'second'::uuid, 'current pointer');
 select test.eq((select attempt_no from public.submissions order by queued_at desc, attempt_no desc limit 1), 2, 'attempts are numbered');
 rollback;
 

@@ -6,7 +6,7 @@ select public.pin_github_version('calculator','1.0.0',repeat('b',40),array['task
 update public.projects set github_version_id=:'pin' where id=(select project_id from public.cohort_projects where id=:'cp') returning id as project \gset
 insert into public.tasks(project_id,title,description_markdown,kind,judging_mode,entry_files,language_runtime,github_version_id,github_task_folder)
  values(:'project','Fixture','Numbers','FUNCTION','ARBITER',array['isEven.js'],'NODE',:'pin','task-0') returning id as task \gset
-insert into public.github_reference_passes select id,github_version_id,github_task_folder,github_config_id,gen_random_uuid(),100 from public.tasks where id=:'task';
+insert into public.github_reference_passes select id,github_version_id,github_task_folder,github_config_id,gen_random_uuid(),100,'bad1e0168adcd72ca8f32a13de4c6535ee55f301238bc7343207433d3eb6d227' from public.tasks where id=:'task';
 update public.tasks set status='PUBLISHED' where id=:'task';
 select test.throws(format('select public.assignment_snapshot(%L,%L,%L)',:'student',:'cp',:'task'),'TS403','missing connection');
 select public.connect_github(:'student')->>'challenge' as nonce \gset

@@ -8,21 +8,21 @@ const blob=path=>({path,type:"blob",mode:"100644",size:90});
 const base="calculator/1.0.0";
 function task(name){
   const root=base+"/"+name;
-  return [dir(root),dir(root+"/tests"),blob(root+"/tests/hidden.js")];
+  return [dir(root),dir(root+"/tests"),blob(root+"/tests/hidden.js"),dir(root+"/reference"),blob(root+"/task.yml")];
 }
-const entries=[dir("calculator"),dir(base),blob(base+"/global.yml"),...task("task-0"),
-  blob(base+"/task-0/project.yml"),...task("task-1")];
+const entries=[dir("calculator"),dir(base),blob(base+"/project.yml"),...task("task-0"),
+  blob(base+"/task-0/task.yml"),...task("task-1")];
 const pin={action:"pin",folder:"calculator",version:"1.0.0",revision};
 const expected={folder:"calculator",version:"1.0.0",revision,tasks:["task-0","task-1"]};
 const request=(body)=>new Request("https://example.invalid",{method:"POST",body:JSON.stringify(body)});
 const deps={authenticate:async()=>({role:"ADMIN",status:"ACTIVE"}),list:async()=>discover(revision,entries),
   pin:async v=>{assert.deepEqual(v,expected);return "verified";}};
-test("accept optional task overrides, exclude symlinks, dotfiles and missing tests",()=>{
-  const data=[...entries,...task("x"),{...blob(base+"/x/project.yml"),mode:"120000"},
+test("require task overrides, exclude symlinks, dotfiles and missing tests",()=>{
+  const data=[...entries,...task("x"),{...blob(base+"/x/task.yml"),mode:"120000"},
     ...task("bad").slice(0,2),blob(base+"/bad/tests/.gitkeep"),dir("calculator/latest"),
-    blob("calculator/latest/global.yml"),dir("calculator/1.0.1")];
+    blob("calculator/latest/project.yml"),dir("calculator/1.0.1")];
   assert.deepEqual(discover(revision,data),[expected]);
-  assert.deepEqual(discover(revision,entries.filter(x=>!x.path.endsWith("global.yml"))),[]);
+  assert.deepEqual(discover(revision,entries.filter(x=>!x.path.endsWith("project.yml"))),[]);
 });
 test("catalog uses a fixed private repo and immutable tree, never blobs",async()=>{
   const calls=[];

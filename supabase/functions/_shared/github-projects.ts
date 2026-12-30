@@ -15,7 +15,7 @@ export function discover(revision: string, entries: Entry[]): Version[] {
   const found = new Map<string,Version>();
   for (const e of entries) {
     const [f,v,name,...rest] = e.path.split("/");
-    if (rest.length || name !== "global.yml" || !file(e) || !folder.test(f) ||
+    if (rest.length || name !== "project.yml" || !file(e) || !folder.test(f) ||
         !version.test(v) || v.length > 64 || !directory(index.get(f)) || !directory(index.get(f+"/"+v))) continue;
     found.set(f+"/"+v,{folder:f,version:v,revision,tasks:[]});
   }
@@ -26,8 +26,8 @@ export function discover(revision: string, entries: Entry[]): Version[] {
     if (!item || seen.has(path) || !folder.test(t) || tests !== "tests" || !tail.length ||
         tail.some(part=>!part || part.startsWith(".")) || !file(e) ||
         !directory(index.get(path)) || !directory(index.get(path+"/tests"))) continue;
-    const override = index.get(path+"/project.yml");
-    if (override && !file(override)) continue;
+    const override = index.get(path+"/task.yml");
+    if (!override || !file(override) || !directory(index.get(path+"/reference"))) continue;
     seen.add(path);
     item.tasks.push(t);
   }
